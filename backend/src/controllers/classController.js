@@ -108,6 +108,18 @@ exports.getClassesBySchool = async (req, res) => {
 exports.getClassesForStudent = async (req, res) => {
     try {
         const { studentId } = req.params;
+        const requester = req.user;
+
+        if (requester.role === "student") {
+            if (String(requester.id) !== String(studentId)) {
+                return res.status(403).json({ message: "Not authorized" });
+            }
+        } else {
+            const student = await User.findById(studentId).select("schoolId");
+            if (!student || String(student.schoolId) !== String(requester.schoolId)) {
+                return res.status(403).json({ message: "Not authorized" });
+            }
+        }
 
         const classes = await Class.find({ studentIds: studentId })
             .populate("educatorId", "name email")

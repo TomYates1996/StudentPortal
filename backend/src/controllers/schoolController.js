@@ -110,7 +110,7 @@ exports.getStudents = async (req, res) => {
     const requester = req.user;
 
     try {
-        if (requester.role !== 'schoolAdmin' || requester.role !== 'educator' || requester.schoolId !== schoolId) {
+        if (!['schoolAdmin', 'educator'].includes(requester.role) || String(requester.schoolId) !== String(schoolId)) {
             return res.status(403).json({ message: "Not authorized" });
         }
 

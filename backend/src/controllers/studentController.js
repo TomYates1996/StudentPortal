@@ -9,7 +9,7 @@ exports.createStudent = async (req, res) => {
         const { name, email, password, schoolId, classId } = req.body;
         const requester = req.user; 
 
-        if (!["schoolAdmin", "educator"].includes(requester.role)) {
+        if (!["schoolAdmin", "educator"].includes(requester.role) || String(requester.schoolId) !== String(schoolId)) {
             return res.status(403).json({ message: "Not authorized" });
         }
 
@@ -85,7 +85,7 @@ exports.createStudent = async (req, res) => {
 exports.getStudentsBySchool = async (req, res) => {
     try {
         const { schoolId } = req.params;
-        const students = await User.find({ schoolId, role: "student" });
+        const students = await User.find({ schoolId, role: "student" }).select("-passwordHash");
         res.json(students);
     } catch (err) {
         console.error("Get students error:", err);
@@ -93,29 +93,3 @@ exports.getStudentsBySchool = async (req, res) => {
     }
 };
 
-exports.registerStudent = async (req, res) => {
-    const { name, email, password, schoolId, createdById } = req.body;
-
-    try {
-        const existing = await User.findOne({ email });
-        if (existing) return res.status(400).json({ message: "Email already exists" });
-
-        const salt = await bcrypt.genSalt(10);
-        const passwordHash = await bcrypt.hash(password, salt);
-
-        const student = new User({
-            name,
-            email,
-            passwordHash,
-            role: "student",
-            schoolId,
-            createdById 
-        });
-
-        await student.save();
-        res.status(201).json({ message: "Student registered successfully", studentId: student._id });
-    } catch (err) {
-        console.error("Student registration error:", err);
-        res.status(500).json({ message: "Server error" });
-    }
-};

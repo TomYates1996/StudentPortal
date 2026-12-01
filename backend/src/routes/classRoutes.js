@@ -2,21 +2,28 @@ const express = require("express");
 const router = express.Router();
 const classController = require("../controllers/classController");
 const Class = require('../models/Class');
+const authMiddleware = require('../middleware/authMiddleware');
+const roleMiddleware = require('../middleware/roleMiddleware');
+const { requireSchool, requireClassInSchool } = require('../middleware/schoolAccess');
+
+const staff = roleMiddleware(['schoolAdmin', 'educator']);
+
+router.use(authMiddleware);
 
 // Create class
-router.post("/create", classController.createClass);
+router.post("/create", staff, requireSchool(req => req.body.schoolId), classController.createClass);
 
 // Add student to class
-router.post("/:classId/add-students", classController.addStudentsToClass);
+router.post("/:classId/add-students", staff, requireClassInSchool, classController.addStudentsToClass);
 
 // Remove student from class
-router.post("/:classId/remove-student", classController.removeStudentFromClass);
+router.post("/:classId/remove-student", staff, requireClassInSchool, classController.removeStudentFromClass);
 
 // Get all classes in a school
-router.get("/school/:schoolId", classController.getClassesBySchool);
+router.get("/school/:schoolId", staff, requireSchool(req => req.params.schoolId), classController.getClassesBySchool);
 
 // Assign courses to a class
-router.post("/:classId/assign-course", async (req, res) => {
+router.post("/:classId/assign-course", staff, requireClassInSchool, async (req, res) => {
     const { classId } = req.params;
     const { courseIds } = req.body;
     const ids = Array.isArray(courseIds) ? courseIds : [courseIds];
@@ -39,7 +46,7 @@ router.post("/:classId/assign-course", async (req, res) => {
 });
 
 // Remove courses from a class
-router.post("/:classId/remove-course", async (req, res) => {
+router.post("/:classId/remove-course", staff, requireClassInSchool, async (req, res) => {
     const { classId } = req.params;
     const { courseIds } = req.body; 
 

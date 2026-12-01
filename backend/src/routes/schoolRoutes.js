@@ -7,6 +7,8 @@ const User = require("../models/User");
 const Course = require("../models/Course");
 const jwt = require("jsonwebtoken");
 const authMiddleware = require('../middleware/authMiddleware');
+const roleMiddleware = require('../middleware/roleMiddleware');
+const { requireSchool } = require('../middleware/schoolAccess');
 
 const priceMap = {
   Starter: 4900,
@@ -28,6 +30,7 @@ router.post("/create-payment-session", async (req, res) => {
     try {
         const school = await School.findById(schoolId);
         if (!school) return res.status(400).json({ message: "School not found" });
+        if (school.status === "active") return res.status(400).json({ message: "School is already active" });
 
         const session = await stripe.checkout.sessions.create({
         payment_method_types: ["card"],
@@ -60,7 +63,7 @@ router.post("/create-payment-session", async (req, res) => {
 });
 
 // Create Stripe Checkout for Course Purchase
-router.post("/purchase-course", async (req, res) => {
+router.post("/purchase-course", authMiddleware, roleMiddleware(["schoolAdmin"]), requireSchool(req => req.body.schoolId), async (req, res) => {
     const { schoolId, courseId, userEmail } = req.body;
 
     try {
@@ -111,6 +114,9 @@ router.post("/complete-registration", async (req, res) => {
 
     try {
         const session = await stripe.checkout.sessions.retrieve(sessionId);
+        if (session.status !== "complete" || session.payment_status !== "paid") {
+            return res.status(402).json({ message: "Payment has not gone through yet" });
+        }
         const { schoolId, tier } = session.metadata;
 
         const school = await School.findById(schoolId);
@@ -129,7 +135,7 @@ router.post("/complete-registration", async (req, res) => {
 
         // issue JWT
         const token = jwt.sign(
-        { id: schoolAdmin._id, email: schoolAdmin.email, role: schoolAdmin.role },
+        { id: schoolAdmin._id, email: schoolAdmin.email, role: schoolAdmin.role, schoolId: school._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" }
         );
@@ -157,7 +163,7 @@ router.get('/checkout-session/:id', async (req, res) => {
 });
 
 // Get the school name
-router.get('/:id', async (req, res) => {
+router.get('/:id', authMiddleware, requireSchool(req => req.params.id), async (req, res) => {
     try {
         const school = await School.findById(req.params.id);
         if (!school) return res.status(404).json({ message: 'School not found' });
@@ -177,41 +183,8 @@ router.get('/:schoolId/educators', authMiddleware, schoolController.getEducators
 // Get students
 router.get('/:schoolId/students', authMiddleware, schoolController.getStudents);
 
-router.post(
-    '/assign-course',
-    async (req, res) => {
-        const { schoolId, courseId, classIds } = req.body;
-
-        try {
-        const course = await Course.findById(courseId);
-        if (!course) return res.status(404).json({ message: 'Course not found' });
-
-        // Assign course to classes
-        await Class.updateMany(
-            { _id: { $in: classIds }, schoolId },
-            { $addToSet: { assignedCourses: { courseId, assignedAt: new Date() } } }
-        );
-
-        // Assign course to students in those classes
-        const students = await Student.find({ classId: { $in: classIds } });
-        for (let student of students) {
-            const hasCourse = student.courses.some(c => c.courseId.toString() === courseId);
-            if (!hasCourse) {
-            student.courses.push({ courseId, completedModules: [], completedLessons: [] });
-            await student.save();
-            }
-        }
-
-        res.json({ message: 'Course assigned to classes and students initialized' });
-        } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' });
-        }
-    }
-);
-
 // Get the courses owned by a school
-router.get('/courses/get/:schoolId', async (req, res) => {
+router.get('/courses/get/:schoolId', authMiddleware, requireSchool(req => req.params.schoolId), async (req, res) => {
     try {
         const { schoolId } = req.params;
         const school = await School.findById(schoolId).populate('courses');

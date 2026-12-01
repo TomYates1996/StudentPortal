@@ -1,5 +1,4 @@
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'jwt_secret';
 
 module.exports = function(req, res, next) {
     const token = req.header('x-auth-token');
@@ -8,7 +7,7 @@ module.exports = function(req, res, next) {
     }
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.user = decoded; 
         next();
     } catch (err) {

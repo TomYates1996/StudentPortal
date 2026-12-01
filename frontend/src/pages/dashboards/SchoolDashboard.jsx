@@ -129,7 +129,7 @@ const SchoolDashboard = () => {
     const handlePurchaseCourse = async () => {
         if (!selectedCourse) return;
         try {
-            const res = await api.post('/schools/purchase-course', { schoolId, courseId: selectedCourse });
+            const res = await api.post('/school/purchase-course', { schoolId, courseId: selectedCourse });
             setMessage('Course purchased and students enrolled!');
         } catch (err) {
             console.error(err);

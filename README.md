@@ -12,7 +12,7 @@ The live demo on Azure is offline now that my free tier has ended.
 
 - **Frontend:** React 19, React Router, Axios, D3
 - **Backend:** Node.js, Express 5, MongoDB with Mongoose
-- **Auth:** JWT, bcrypt password hashing, separate logins for schools and students, role checks on protected routes
+- **Auth:** JWT, bcrypt password hashing, separate logins for schools and students. Protected routes check the user's role and that they belong to the school or class they're changing.
 - **Payments:** Stripe Checkout, with a signed webhook for course purchases
 - **Hosting:** Azure Static Web Apps (frontend) and Azure App Service (API), deployed by GitHub Actions on push
 
@@ -22,7 +22,7 @@ The live demo on Azure is offline now that my free tier has ended.
 
 1. The school picks a plan (Starter, Growth or Enterprise) and enters its details.
 2. The API saves the school as pending and creates a Stripe Checkout session.
-3. After paying, the school comes back to the app. The API looks up the Checkout session from Stripe, activates the school on the chosen plan and logs the admin in.
+3. After paying, the school comes back to the app. The API looks up the Checkout session from Stripe, checks the payment went through, then activates the school on the chosen plan and logs the admin in.
 
 **Buying a course**
 
